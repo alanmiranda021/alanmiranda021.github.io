@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 const $=id=>document.getElementById(id), view=$('view');
-const scene=new THREE.Scene();scene.background=new THREE.Color('#a8d7f5');scene.fog=new THREE.Fog('#a8d7f5',45,150);
-const camera=new THREE.PerspectiveCamera(66,1,.06,350);const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.8;view.prepend(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xf8fcff,0xb5c8d2,4.2));scene.add(new THREE.AmbientLight(0xffffff,1.6));const sun=new THREE.DirectionalLight(0xfff8df,4);sun.position.set(-5,-15,16);scene.add(sun);
+const scene=new THREE.Scene();scene.background=new THREE.Color('#315e7b');scene.fog=new THREE.Fog('#315e7b',60,190);
+const camera=new THREE.PerspectiveCamera(66,1,.06,350);const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=2.05;view.prepend(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xf8fcff,0xb5c8d2,4.2));scene.add(new THREE.AmbientLight(0xffffff,1.6));const sun=new THREE.DirectionalLight(0xfff8df,5);sun.position.set(-5,-15,16);scene.add(sun);
 for(const x of [-4,0,4]){const light=new THREE.PointLight(0xffffff,95,12);light.position.set(x,-1,3.7);scene.add(light)}
 const sea=new THREE.Mesh(new THREE.PlaneGeometry(450,450,70,70),new THREE.MeshStandardMaterial({color:0x3489ad,roughness:.44,metalness:.18,side:THREE.DoubleSide}));sea.rotation.x=-Math.PI/2;sea.position.y=-7; // overridden with scene axes: water at z=-2
 sea.rotation.set(0,0,0);sea.position.set(0,-35,-2.1);scene.add(sea);
@@ -18,6 +18,15 @@ function screen(i,x,y,z,w,h,kind){const canvas=document.createElement('canvas');
 // Screens are placed just in front of the five physical console monitor faces
 for(let i=0;i<5;i++)screen(i,-3.3+i*1.65,-2.785,2.30,1.29,.75,['radar','chart','propulsion','energy','status'][i]);
 for(let i=0;i<2;i++)screen(5+i,i===0?-4.9:4.9,-2.465,2.23,.85,.40,'status');
+// Architectural detailing layered on the retained passadiço mesh for a more legible, illuminated 3D environment.
+const metal=new THREE.MeshStandardMaterial({color:0x122c3b,metalness:.7,roughness:.3});
+const glass=new THREE.MeshPhysicalMaterial({color:0x67bad7,transparent:true,opacity:.12,roughness:.14,metalness:.25,side:THREE.DoubleSide});
+const strip=new THREE.MeshBasicMaterial({color:0x75dddf});
+function beam(x,y,z,w,h,d,mat){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);o.position.set(x,y,z);scene.add(o);return o}
+for(const x of [-4.95,4.95]){beam(x,-2.6,3.12,.06,3.3,.08,metal);beam(x,-3.8,3.55,.065,.08,1.8,strip)}
+for(const x of [-3.25,-1.65,0,1.65,3.25]){beam(x,-2.88,2.80,1.36,.07,.08,metal);beam(x,-2.83,2.73,1.2,.025,.025,strip)}
+for(const x of [-4,-2,0,2,4]){const l=new THREE.PointLight(0x8ddff1,3.2,7);l.position.set(x,-1.5,3.9);scene.add(l)}
+beam(0,-.65,3.95,10,.12,.08,metal);beam(0,-.65,3.86,9.6,.035,.035,strip);
 const gltf=new GLTFLoader();gltf.load('./cabine_passadico_aeon.glb',g=>{$('loading').remove();scene.add(g.scene);status('Cabine 3D carregada. Clique nos monitores para examinar os dados.');},undefined,e=>{console.error(e);$('loading').textContent='Não foi possível carregar o GLB. Abra o projeto por um servidor HTTP.';status('Erro GLB: '+e.message)});
 const pointer=new THREE.Vector2(),ray=new THREE.Raycaster();renderer.domElement.addEventListener('click',ev=>{const r=renderer.domElement.getBoundingClientRect();pointer.set((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(pickables)[0];if(hit){const p=hit.object.position;camera.position.set(p.x,p.y+1.7,p.z+.35);controls.target.copy(p);controls.update();status('Tela '+(hit.object.userData.screen+1)+' selecionada.')}});
 function metrics(){const t=state.throttle/100,l=state.load/100,s=state.sea;return {rpm:40+80*t,speed:2+17*Math.pow(t,.75)*(1-.023*s)*(1-.08*l),power:1200+28000*Math.pow(t,2.65)*(1+.025*s)*(.65+.35*l)}}
@@ -32,3 +41,8 @@ function update(){const m=metrics();$('speed').textContent=m.speed.toFixed(1)+' 
 for(const k of Object.keys(state))$(k).addEventListener('input',e=>{state[k]=+e.target.value;update()});$('apply').onclick=()=>{state.throttle=recommendation;update()};$('reset').onclick=()=>{Object.assign(state,{throttle:55,sea:3,load:65});update()};document.querySelectorAll('[data-camera]').forEach(b=>b.onclick=()=>setCamera(b.dataset.camera));$('fullscreen').onclick=()=>view.requestFullscreen?.();
 function payload(){return {schema:'aeon-bridge-demo-v2',timestamp:new Date().toISOString(),synthetic:true,scenario:{...state},telemetry:metrics()}}$('export').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(payload(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='aeon-bridge-cenario.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)};$('import').onclick=()=>$('file').click();$('file').onchange=async e=>{try{const v=JSON.parse(await e.target.files[0].text()).scenario;if(!v||!Number.isFinite(v.throttle)||!Number.isFinite(v.sea)||!Number.isFinite(v.load)||v.throttle<0||v.throttle>100||v.sea<0||v.sea>9||v.load<10||v.load>100)throw Error('Valores inválidos');Object.assign(state,v);update();status('Cenário importado.')}catch(err){status('Falha na importação: '+err.message)}};
 function status(t){$('status').textContent=t}function resize(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(view);resize();let frame=0;function animate(t){requestAnimationFrame(animate);controls.update();if(frame++%5===0){const m=metrics();screens.forEach(s=>drawScreen(s,m,t))}renderer.render(scene,camera)}update();animate(0);
+
+// AEON Twins: integração demonstrativa com a camada de agentes local e central.
+window.addEventListener('message', event=>{if(event.origin!==location.origin||event.data?.type!=='AEON_TWINS_SCENARIO')return;const next=event.data.scenario;if(next&&Number.isFinite(next.throttle)&&Number.isFinite(next.sea)&&Number.isFinite(next.load)){state.throttle=Math.max(0,Math.min(100,next.throttle));state.sea=Math.max(0,Math.min(9,next.sea));state.load=Math.max(10,Math.min(100,next.load));update();}});
+function sendTwinTelemetry(){if(window.parent===window)return;window.parent.postMessage({type:'AEON_TWIN_TELEMETRY',timestamp:new Date().toISOString(),scenario:{...state},metrics:metrics(),synthetic:true},location.origin)}
+setInterval(sendTwinTelemetry,1600);sendTwinTelemetry();
