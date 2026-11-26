@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Busca e geração de dispositivos economizadores de energia para o Aframax SP286, com aprendizado a partir do CFD.">
+<title>ESD Infinite Discovery | Alan Miranda</title>
+<link rel="stylesheet" href="cinematic-esd.css">
+<style>
+:root{color-scheme:dark;--ink:#e3f0f2;--muted:#a8c0cb;--accent:#6ae0c3;--edge:#294453}*{box-sizing:border-box}body{margin:0;background:#091923;color:var(--ink);font:17px/1.6 system-ui,sans-serif}main,header,footer{max-width:1120px;margin:auto;padding:24px clamp(18px,5vw,56px)}header{display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between;border-bottom:1px solid var(--edge)}a{color:var(--accent)}h1{font-size:clamp(3rem,8vw,6.5rem);letter-spacing:-.075em;line-height:.95;margin:.3em 0}h2{font-size:clamp(1.6rem,4vw,2.55rem);line-height:1.12}h3{margin-top:0}p{max-width:78ch}small,.muted{color:var(--muted)}.eyebrow{color:var(--accent);letter-spacing:.16em;font-size:.74rem;font-weight:750}.hero{padding:clamp(32px,7vw,86px) 0 36px}.lede{font-size:1.25rem;color:var(--muted)}section+section{border-top:1px solid var(--edge);padding:27px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px}.card{padding:20px;background:#102632;border:1px solid var(--edge);border-radius:14px}.button,button{display:inline-block;padding:10px 16px;border:0;border-radius:8px;background:var(--accent);color:#07241f;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}label{display:grid;gap:5px}input{width:100%;padding:9px;border:1px solid var(--edge);border-radius:6px;background:#091923;color:inherit;font:inherit}output{display:block;margin-top:16px;white-space:pre-line;color:var(--accent)}code{overflow-wrap:anywhere}li+li{margin-top:.6em}figure{margin:22px 0}svg{width:100%;height:auto;background:#102632;border-radius:14px}figcaption{color:var(--muted);font-size:.9rem}
+</style>
+<header><a href="index.html">Alan Miranda · Pesquisa &amp; Sistemas</a><nav aria-label="Navegação"><a href="projetos-navais.html">Projetos navais</a> · <a href="#calculo">Cálculos</a> · <a href="#pacote">Pacote</a></nav></header>
+<main>
+<section class="hero">
+<p class="eyebrow">ENGENHARIA OCEÂNICA · AFRAMAX / SP286</p>
+<h1>ESD Infinite<br>Discovery</h1>
+<p class="lede">Encontrar geometrias capazes de reduzir a potência entregue à hélice à mesma velocidade. O buscador usa literatura, modelos físicos e resultados de CFD para decidir quais candidatos merecem as simulações mais caras.</p>
+<a class="button" href="#busca">Explore o método</a>
+<figure><svg viewBox="0 0 820 210" role="img" aria-label="Perfil esquemático do Aframax, com a região do ESD destacada entre o casco e a hélice na popa">
+<path d="M0 148H820" stroke="#448a9f" stroke-dasharray="5 7"/><path d="M111 112H750L716 160Q704 176 671 176H175Q134 170 111 112Z" fill="#b4554d"/><path d="M110 112H750L735 133H125Z" fill="#d9e7e8"/><path d="M153 110V65H221V110M169 65V48H209V65" fill="#a7c7cb"/><path d="M245 105H693M260 95H690" stroke="#6ae0c3" stroke-width="3"/><path d="M118 144V178M136 149L132 174" stroke="#ebb477" stroke-width="5"/><circle cx="149" cy="155" r="22" fill="none" stroke="#6ae0c3" stroke-width="2"/><path d="M149 177v16h58" fill="none" stroke="#6ae0c3"/><text x="216" y="198" fill="#dceff1" font-size="16">Região do ESD na popa</text><text x="525" y="55" fill="#dceff1" font-size="18">Aframax · hélice SP286</text>
+</svg><figcaption>Esquema conceitual, sem escala. O contorno destacado indica a região de instalação, sem representar um candidato validado.</figcaption></figure>
+</section>
+<section id="calculo">
+<p class="eyebrow">01 / BASE HIDRODINÂMICA</p><h2>Do escoamento na popa à potência</h2>
+<p>Referência AMI do modelo do Aframax <i>NT Carlos Drummond de Andrade</i>, hélice SP286. A referência é de 30,83 W a 7,6908 rotações/s. A resistência do ensaio de reboque é 34,03 N. No ponto de autopropulsão, a referência registra empuxo de 23,103 N, resistência de 39,133 N e correção de atrito SFC de 16,03 N.</p>
+<div class="grid">
+<div class="card"><h3>Esteira e avanço</h3><p><code>Vₐ = Vₘ(1 − wₜ)</code><br><code>J = Vₐ / (nD)</code></p><p>A esteira altera a velocidade efetiva que chega ao propulsor. Use a fração de esteira por identidade de empuxo da referência.</p></div>
+<div class="card"><h3>Empuxo e torque</h3><p><code>Kₜ = T / (ρn²D⁴)</code><br><code>Kᵩ = Q / (ρn²D⁵)</code></p><p>Os coeficientes adimensionais relacionam as forças à rotação e ao diâmetro. Na curva de águas abertas, <code>η₀ = J Kₜ₀ / (2π Kᵩ₀)</code>, com ambos os coeficientes obtidos nessa curva.</p></div>
+<div class="card"><h3>Economia de potência</h3><p><code>Pᴅ = 2πnQ</code><br><code>Economia = 100 × (1 − Pᴅ/30,83)</code></p><p>Compare casos à mesma velocidade e em autopropulsão. Verifique o balanço <code>T − R + SFC</code> antes de interpretar a economia.</p></div>
+</div>
+<p>Rugosidade e escala afetam o atrito do casco e podem alterar a camada-limite e a esteira. A SFC entra no balanço de forças do modelo. A calculadora abaixo ilustra a referência em escala de modelo, sem prever rugosidade ou extrapolar para o navio real.</p>
+<form class="card" id="calc">
+<h3>Experimente com os dados do modelo</h3>
+<div class="grid">
+<label>Velocidade Vₘ (m/s)<input name="v" type="number" min=".0001" step="any" value="1.1241" required></label>
+<label>Fração de esteira wₜ<input name="w" type="number" max="1" step="any" value="0.3801" required></label>
+<label>Rotação n (rps)<input name="n" type="number" min=".0001" step="any" value="7.6908" required></label>
+<label>Diâmetro D (m)<input name="d" type="number" min=".0001" step="any" value="0.22153" required></label>
+<label>Densidade ρ (kg/m³)<input name="rho" type="number" min=".0001" step="any" value="997.8" required></label>
+<label>Empuxo T (N)<input name="t" type="number" min="0" step="any" value="23.103" required></label>
+<label>Torque Q (N·m)<input name="q" type="number" min="0" step="any" value="0.638" required></label>
+<label>Resistência R (N)<input name="r" type="number" min="0" step="any" value="39.133" required></label>
+</div>
+<p><button type="submit">Calcular</button></p><output id="result" aria-live="polite"></output>
+<small>Torque de referência arredondado. Valores alterados manualmente são cenários didáticos e não simulam o escoamento.</small>
+</form>
+</section>
+<section id="busca">
+<p class="eyebrow">02 / DESCOBERTA DE GEOMETRIAS</p><h2>Da literatura ao candidato 3D</h2>
+<ol>
+<li><strong>Pesquisar e organizar referências.</strong> O pacote combina uma bibliografia curada com uma base de registros e rotinas de consulta ao OpenAlex e ao arXiv. Os 487 registros do instantâneo incluído são resultados brutos. A relevância para ESD e a relação com cada escolha de projeto precisam ser verificadas.</li>
+<li><strong>Transformar mecanismos em parâmetros.</strong> Hipóteses como pré-rotação do fluxo e distribuição da carga motivam famílias de dutos e aletas, com variações de abertura, posição, corda, passo e torção. As referências orientam as faixas e hipóteses usadas na busca.</li>
+<li><strong>Gerar, filtrar e priorizar.</strong> O motor elimina duplicatas por especificação quantizada e usa triagem hidrodinâmica e um modelo substituto leve para pontuar alternativas. Os candidatos selecionados passam por verificações geométricas, como estanqueidade e folga na região giratória, e podem ser exportados em STL/OBJ.</li>
+</ol>
+</section>
+<section>
+<p class="eyebrow">03 / APRENDIZADO COM CFD</p><h2>Simular menos geometrias e aprender com cada rodada</h2>
+<p>Os candidatos passam por reboque E1 para medir resistência, triagem estacionária E2 com MRF quando aplicável e validação de autopropulsão E3 com AMI transiente. No AMI, a malha da região da hélice gira em relação ao casco e a interface transfere os campos entre as regiões.</p>
+<div class="grid">
+<div class="card"><h3>Erros de execução</h3><p>Problemas de geometria, malha e convergência indicam onde melhorar as checagens e os limites do gerador. Registre a causa com o estágio em que ocorreu.</p></div>
+<div class="card"><h3>Erros de previsão</h3><p>Compare a previsão congelada com as forças e a potência medidas no estágio correspondente. Use casos válidos para calibrar os modelos e reavaliar o ranking.</p></div>
+<div class="card"><h3>Exemplo já medido</h3><p>No E1 do ESD_2494ab2211, a previsão de arrasto isolado foi 0,1835 N e o CFD mediu 0,0773 N. A diferença de 0,1062 N ajuda a calibrar o estimador de arrasto. A economia em autopropulsão depende da validação E3.</p></div>
+</div>
+<p>A meta de projeto é investigar reduções de até 10% em potência entregue. A economia computacional vem de concentrar o CFD de alta fidelidade nos casos de maior interesse. O percentual de custo economizado ainda precisa ser medido com um comparativo de campanha.</p>
+</section>
+<section id="pacote">
+<p class="eyebrow">04 / REPLICAÇÃO</p><h2>Explore o motor e o painel 3D</h2>
+<p>O pacote inclui a busca do LAB-LOCAL, o painel web local, a geometria de referência, a bibliografia e dados iniciais de calibração. O Otimizador Universal em Mojo do LAB-12N é uma frente paralela que troca geometrias e previsões com o LAB-LOCAL.</p>
+<a class="button" href="aeon-esd-discover.html">Abrir AEON ESD Discover</a>
+<p>Abra o painel para iniciar a busca no navegador e acompanhar o ranking. A validação de alta fidelidade roda separadamente no ambiente CFD.</p>
+<p><a href="naval.html">Abrir o simulador didático Série B</a></p>
+</section>
+</main>
+<footer>Alan Miranda · Mestrando em Engenharia Oceânica · PENO/COPPE/UFRJ</footer>
+<script>
+const form = document.querySelector('#calc');
+const result = document.querySelector('#result');
+const format = (value, digits) => value.toLocaleString('pt-BR', {maximumFractionDigits:digits, minimumFractionDigits:digits});
+function calculate() {
+  const data = new FormData(form);
+  const [v,w,n,d,rho,t,q,r] = ['v','w','n','d','rho','t','q','r'].map(key => Number(data.get(key)));
+  const advance = v * (1 - w);
+  const power = 2 * Math.PI * n * q;
+  const balance = t - r + 16.03;
+  result.textContent = [
+    'Vₐ = ' + format(advance, 4) + ' m/s · J = ' + format(advance/(n*d), 4),
+    'Kₜ = ' + format(t/(rho*n**2*d**4), 5) + ' · Kᵩ = ' + format(q/(rho*n**2*d**5), 5),
+    'Pᴅ = ' + format(power, 3) + ' W · |T − R + SFC| = ' + format(Math.abs(balance), 3) + ' N',
+    Math.abs(balance) <= .4 ? 'Diferença de potência vs. referência: ' + format(100*(1-power/30.83), 2) + '% (positivo = menor potência)' : 'Balanço fora da tolerância de 0,40 N. Diferença percentual omitida.'
+  ].join('\n');
+}
+form.addEventListener('submit', event => { event.preventDefault(); calculate(); });
+calculate();
+</script>
+</html>
