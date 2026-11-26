@@ -1,0 +1,175 @@
+{
+  "schema_version": 1,
+  "seed": 42,
+  "initial_count": 60000,
+  "refinement_count": 60000,
+  "shortlist_count": 5,
+  "baseline": {
+    "condition_id": "CDA_12.5kn_model_R1_MRF_HARMONIZED",
+    "scale": 32.7273,
+    "rho": 997.8,
+    "nu": 9.7284e-07,
+    "diameter_m": 0.22153,
+    "speed_m_s": 1.1241,
+    "wake_fraction": 0.3349,
+    "relative_rotative_efficiency": 0.9969,
+    "hull_resistance_N": 40.85,
+    "friction_correction_N": 16.03,
+    "hub_radius_ship_m": 0.7,
+    "propeller_center_model_m": [
+      0.300972,
+      0.0,
+      0.122222
+    ],
+    "rotor_front_model_m": 0.3199,
+    "minimum_ami_clearance_model_m": 0.005,
+    "blade_count": 4,
+    "openwater_J": [
+      0.3,
+      0.4,
+      0.5,
+      0.6
+    ],
+    "openwater_KT": [
+      0.2057,
+      0.166,
+      0.1243,
+      0.0792
+    ],
+    "openwater_KQ": [
+      0.02342,
+      0.02031,
+      0.01673,
+      0.01245
+    ],
+    "evidence": "Baseline CFD R1 MRF harmonizado (Rc=40.850 N, w_TM=0.3349, etaR=0.9969, n=7.98 rps)."
+  },
+  "bounds": {
+    "chord_root_ship_m": [
+      0.45,
+      0.68
+    ],
+    "taper": [
+      1.0,
+      1.55
+    ],
+    "span_ship_m": [
+      1.45,
+      2.0
+    ],
+    "pitch_deg": [
+      -8.0,
+      -5.0
+    ],
+    "twist_tip_deg": [
+      -4.0,
+      -1.5
+    ],
+    "x_over_D": [
+      -0.21,
+      -0.175
+    ],
+    "azimuth_offset_deg": [
+      -40.0,
+      -5.0
+    ],
+    "duct_length_ship_m": [
+      0.55,
+      0.88
+    ],
+    "duct_in_ship_m": [
+      4.95,
+      5.45
+    ],
+    "duct_convergence_deg": [
+      2.5,
+      7.35
+    ],
+    "duct_arc_deg": [
+      360.0,
+      360.0
+    ],
+    "duct_camber": [
+      0.012,
+      0.012
+    ],
+    "pbcf_radius_ratio": [
+      1.25,
+      1.25
+    ],
+    "pbcf_pitch_deg": [
+      18.0,
+      18.0
+    ],
+    "le_wave_amp": [
+      0.0,
+      0.0
+    ],
+    "le_wave_freq": [
+      3.0,
+      3.0
+    ],
+    "fin_sweep_deg": [
+      0.0,
+      0.0
+    ],
+    "fin_camber": [
+      0.015,
+      0.015
+    ],
+    "fin_thickness": [
+      0.12,
+      0.12
+    ],
+    "duct_wave_amp": [
+      0.0,
+      0.0
+    ]
+  },
+  "scenarios": [
+    {
+      "name": "cauteloso",
+      "recovery_fraction": 0.35,
+      "swirl_transfer": 0.45,
+      "drag_multiplier": 1.4,
+      "wake_amplitude": 0.15,
+      "wake_phase_deg": 100.0,
+      "inlet_swirl_fraction": 0.02,
+      "span_efficiency": 0.7,
+      "response_model": "swirl_energy"
+    },
+    {
+      "name": "nominal",
+      "recovery_fraction": 0.6,
+      "swirl_transfer": 0.65,
+      "drag_multiplier": 1.1,
+      "wake_amplitude": 0.25,
+      "wake_phase_deg": 120.0,
+      "inlet_swirl_fraction": 0.0,
+      "span_efficiency": 0.8,
+      "response_model": "angular_momentum"
+    },
+    {
+      "name": "favoravel",
+      "recovery_fraction": 0.85,
+      "swirl_transfer": 0.85,
+      "drag_multiplier": 0.9,
+      "wake_amplitude": 0.3,
+      "wake_phase_deg": 140.0,
+      "inlet_swirl_fraction": -0.02,
+      "span_efficiency": 0.85,
+      "response_model": "angular_momentum"
+    },
+    {
+      "name": "sem_recuperacao",
+      "recovery_fraction": 0.0,
+      "swirl_transfer": 0.45,
+      "drag_multiplier": 1.4,
+      "wake_amplitude": 0.15,
+      "wake_phase_deg": 100.0,
+      "inlet_swirl_fraction": 0.02,
+      "span_efficiency": 0.7,
+      "response_model": "angular_momentum"
+    }
+  ]
+}
