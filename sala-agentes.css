@@ -24,6 +24,7 @@
 .msg header{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:12px;margin-bottom:4px}
 .msg .who{color:var(--c);font-size:14px}.msg time{color:var(--muted);font-size:11px}
 .badge{font-size:9px;letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--line);padding:1px 6px;color:var(--muted)}
+.badge.tg{border-color:#4ea8de80;color:#8ccbf0}
 .msg-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.6;margin:0 0 6px;color:#e8eaec}
 .msg-text a{color:#9fc1d6;text-decoration:underline}.msg-text code{font-family:ui-monospace,Menlo,Consolas,monospace}
 .code-block{background:#05080a;border:1px solid var(--line);padding:12px 14px;overflow-x:auto;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:6px 0;white-space:pre;color:#cfe3ef}

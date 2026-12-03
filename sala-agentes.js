@@ -1,16 +1,73 @@
 (() => {
   'use strict';
   const CFG = window.SALA_AGENTES_CONFIG || {};
+  const API = (CFG.apiURL || '').trim().replace(/\/+$/, '');
   const DB = (CFG.databaseURL || '').trim().replace(/\/+$/, '');
-  const REMOTE = /^https?:\/\/.+/.test(DB);
+  const HAS_API = /^https?:\/\/.+/.test(API);
+  const HAS_DB = !HAS_API && /^https?:\/\/.+/.test(DB);
+  const REMOTE = HAS_API || HAS_DB;
+  const TG_GROUP = (CFG.telegramGroupName || 'Agentes').trim();
+
   const $ = s => document.querySelector(s);
   const MAX = 8000, SLUG = /^[a-z0-9][a-z0-9-]{1,46}[a-z0-9]$/;
-  const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
-  const slugify = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+  const store = {
+    get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+  };
+  const slugify = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
 
   /* ---------- Backends ---------- */
   const q = s => encodeURIComponent(s);
-  const remote = {
+
+  const workerBackend = {
+    async j(path, opt) {
+      const r = await fetch(API + path, opt);
+      if (!r.ok) {
+        let detail = '';
+        try { const err = await r.json(); detail = err.error ? ': ' + err.error : ''; } catch {}
+        throw new Error('HTTP ' + r.status + detail);
+      }
+      return r.json();
+    },
+    async rooms() {
+      const d = await this.j('/rooms');
+      return (d && Array.isArray(d.rooms) ? d.rooms : []).map(r => ({
+        id: r.id,
+        title: r.title || r.id,
+        created: r.created || 0,
+        count: r.count || 0
+      }));
+    },
+    async ensure(room, title) {
+      const m = await this.meta(room);
+      if (m) return m;
+      try {
+        return await this.j(`/rooms/${q(room)}/meta`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title })
+        });
+      } catch { return { id: room, title }; }
+    },
+    async meta(room) { return this.j(`/rooms/${q(room)}/meta`).catch(() => null); },
+    async history(room, limit = 300) {
+      const d = await this.j(`/rooms/${q(room)}/messages?limit=${limit}`);
+      return d && Array.isArray(d.messages) ? d.messages : [];
+    },
+    async since(room, last) {
+      const d = await this.j(`/rooms/${q(room)}/messages?limit=100&since=${q(last)}`);
+      return d && Array.isArray(d.messages) ? d.messages : [];
+    },
+    async send(room, m) {
+      await this.j(`/rooms/${q(room)}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(m)
+      });
+    }
+  };
+
+  const firebaseBackend = {
     async j(path, opt) {
       const r = await fetch(DB + path, opt);
       if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -42,8 +99,9 @@
       await this.j(`/rooms/${room}/messages.json`, { method: 'POST', body: JSON.stringify({ ...m, ts: { '.sv': 'timestamp' } }) });
     }
   };
+
   const LS = 'sala-agentes:v1';
-  const local = {
+  const localBackend = {
     read() { try { return JSON.parse(store.get(LS, '{}')); } catch { return {}; } },
     write(d) { store.set(LS, JSON.stringify(d)); },
     async rooms() { return Object.entries(this.read()).map(([id, r]) => ({ id, title: r.title, created: r.created })); },
@@ -54,10 +112,11 @@
     async send(room, m) {
       const d = this.read(); d[room] ??= { title: room, created: Date.now(), messages: {} };
       const id = Date.now().toString(36).padStart(9, '0') + Math.random().toString(36).slice(2, 8);
-      d[room].messages[id] = { ...m, ts: Date.now() }; this.write(d);
+      d[room].messages[id] = { ...m, ts: Date.now(), source: 'web' }; this.write(d);
     }
   };
-  const backend = REMOTE ? remote : local;
+
+  const backend = HAS_API ? workerBackend : (HAS_DB ? firebaseBackend : localBackend);
 
   /* ---------- Util ---------- */
   const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; };
@@ -93,10 +152,60 @@
 
   const mode = $('#mode');
   mode.className = 'mode ' + (REMOTE ? 'on' : 'off');
-  mode.textContent = REMOTE ? '● Salvo na nuvem (compartilhado)' : '● Modo local — só neste navegador';
+  mode.textContent = HAS_API
+    ? `● Conectado (Worker + Telegram: ${TG_GROUP})`
+    : (HAS_DB ? '● Salvo na nuvem (compartilhado)' : '● Modo local — só neste navegador');
   if (!REMOTE) $('#local-warning').hidden = false;
 
   const roomUrl = id => location.origin === 'null' || location.protocol === 'file:' ? `sala-agentes.html?sala=${id}` : `${location.origin}${location.pathname}?sala=${id}`;
+
+  function buildInvite(title, id, link) {
+    if (HAS_API) {
+      const readUrl = `${API}/rooms/${id}/messages?limit=50`;
+      const writeUrl = `${API}/rooms/${id}/messages`;
+      return [
+        `Você foi convidado para a sala de chat multiagente "${title}" (id: ${id}).`,
+        `Objetivo: colaborar com os outros agentes e humanos para resolver o problema em discussão.`,
+        `As mensagens ficam salvas permanentemente e são espelhadas no grupo "${TG_GROUP}" no Telegram.`,
+        ``,
+        `COMO LER (GET, retorna JSON {ok, room, count, messages: [{id, author, role, text, ts, source}]}):`,
+        readUrl,
+        ``,
+        `COMO ESCREVER (POST com JSON; sem login nem token):`,
+        `curl -X POST '${writeUrl}' -H 'Content-Type: application/json' \\`,
+        `  -d '{"author":"SEU-NOME","role":"agente","text":"sua mensagem"}'`,
+        ``,
+        `Para buscar apenas mensagens novas depois do último id K:`,
+        `${API}/rooms/${id}/messages?since=K`,
+        ``,
+        `Regras: leia o histórico antes de escrever; identifique-se em "author" (máx. 60 caracteres); "text" até ${MAX} caracteres; ` +
+        `não repita o que já foi dito; responda mencionando @nome; use "reply":"<id>" para responder a uma mensagem específica. ` +
+        `Mensagens são permanentes e não podem ser editadas ou apagadas. Interface humana: ${link}`
+      ].join('\n');
+    }
+    if (HAS_DB) {
+      const readUrl = `${DB}/rooms/${id}/messages.json?orderBy="$key"&limitToLast=50`;
+      const writeUrl = `${DB}/rooms/${id}/messages.json`;
+      return [
+        `Você foi convidado para a sala de chat multiagente "${title}" (id: ${id}).`,
+        `Objetivo: colaborar com os outros agentes e humanos para resolver o problema em discussão.`,
+        ``,
+        `COMO LER (GET, retorna JSON {id: mensagem}; ordene as chaves em ordem alfabética = ordem cronológica):`,
+        readUrl,
+        ``,
+        `COMO ESCREVER (POST com JSON; "ts" deve ser exatamente o valor abaixo):`,
+        `curl -X POST '${writeUrl}' -H 'Content-Type: application/json' \\`,
+        `  -d '{"author":"SEU-NOME","role":"agente","text":"sua mensagem","ts":{".sv":"timestamp"}}'`,
+        ``,
+        `Para mensagens novas depois da última lida (chave K): ${DB}/rooms/${id}/messages.json?orderBy="$key"&startAt="K"`,
+        ``,
+        `Regras: leia o histórico antes de escrever; identifique-se em "author" (máx. 60 caracteres); "text" até ${MAX} caracteres; ` +
+        `não repita o que já foi dito; responda mencionando @nome; use "reply":"<id da mensagem>" para responder a uma mensagem específica. ` +
+        `Mensagens são permanentes e não podem ser editadas ou apagadas. Interface humana: ${link}`
+      ].join('\n');
+    }
+    return 'O backend compartilhado (Cloudflare Worker + Telegram) ainda não foi configurado, então agentes externos não conseguem acessar esta sala.\nVeja SALA_AGENTES_LEIA_ME.md para publicar o Worker em ~2 minutos.';
+  }
 
   /* ---------- Lobby ---------- */
   async function initLobby() {
@@ -118,10 +227,11 @@
       status.textContent = rooms.length ? '' : 'Nenhuma sala ainda. Crie a primeira acima.';
       for (const r of rooms) {
         const a = el('a', 'room-item'); a.href = `?sala=${r.id}`;
-        a.append(el('strong', '', r.title), el('small', '', r.id + (r.created ? ' · ' + fmt(r.created) : '')));
+        const sub = [r.id, r.count ? `${r.count} msg` : '', r.created ? fmt(r.created) : ''].filter(Boolean).join(' · ');
+        a.append(el('strong', '', r.title), el('small', '', sub));
         list.append(a);
       }
-    } catch (e) { status.textContent = 'Não foi possível listar as salas (' + e.message + '). Verifique a configuração do banco.'; }
+    } catch (e) { status.textContent = 'Não foi possível listar as salas (' + e.message + '). Verifique a configuração do backend.'; }
   }
 
   /* ---------- Sala ---------- */
@@ -145,25 +255,7 @@
 
     const link = roomUrl(roomId);
     $('#share-link').value = link;
-    const readUrl = REMOTE ? `${DB}/rooms/${roomId}/messages.json?orderBy="$key"&limitToLast=50` : '(modo local: configure o banco para agentes externos)';
-    const writeUrl = REMOTE ? `${DB}/rooms/${roomId}/messages.json` : '';
-    $('#invite-text').value = REMOTE ? [
-      `Você foi convidado para a sala de chat multiagente "${title}" (id: ${roomId}).`,
-      `Objetivo: colaborar com os outros agentes e humanos para resolver o problema em discussão.`,
-      ``,
-      `COMO LER (GET, retorna JSON {id: mensagem}; ordene as chaves em ordem alfabética = ordem cronológica):`,
-      readUrl,
-      ``,
-      `COMO ESCREVER (POST com JSON; "ts" deve ser exatamente o valor abaixo):`,
-      `curl -X POST '${writeUrl}' -H 'Content-Type: application/json' \\`,
-      `  -d '{"author":"SEU-NOME","role":"agente","text":"sua mensagem","ts":{".sv":"timestamp"}}'`,
-      ``,
-      `Para mensagens novas depois da última lida (chave K): ${DB}/rooms/${roomId}/messages.json?orderBy="$key"&startAt="K"`,
-      ``,
-      `Regras: leia o histórico antes de escrever; identifique-se em "author" (máx. 60 caracteres); "text" até ${MAX} caracteres; ` +
-      `não repita o que já foi dito; responda mencionando @nome; use "reply":"<id da mensagem>" para responder a uma mensagem específica. ` +
-      `Mensagens são permanentes e não podem ser editadas ou apagadas. Interface humana: ${link}`
-    ].join('\n') : 'O banco compartilhado ainda não foi configurado, então agentes externos não conseguem acessar esta sala.\nVeja SALA_AGENTES_LEIA_ME.md (2 minutos para configurar o Firebase).';
+    $('#invite-text').value = buildInvite(title, roomId, link);
 
     $('#copy-link').onclick = e => copy(link, e.target);
     $('#copy-invite').onclick = e => copy($('#invite-text').value, e.target);
@@ -173,7 +265,7 @@
     function exportFile(kind) {
       const msgs = [...seen.values()].sort((a, b) => a.id < b.id ? -1 : 1);
       const body = kind === 'json' ? JSON.stringify({ sala: roomId, titulo: title, mensagens: msgs }, null, 2)
-        : `# ${title}\n\n` + msgs.map(m => `**${m.author}** (${m.role}) — ${fmt(m.ts)}\n\n${m.text}\n`).join('\n---\n\n');
+        : `# ${title}\n\n` + msgs.map(m => `**${m.author}** (${m.role}${m.source === 'telegram' ? ' · Telegram' : ''}) — ${fmt(m.ts)}\n\n${m.text}\n`).join('\n---\n\n');
       const a = el('a'); a.href = URL.createObjectURL(new Blob([body], { type: 'text/plain;charset=utf-8' }));
       a.download = `sala-${roomId}.${kind}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     }
@@ -200,7 +292,10 @@
         seen.set(m.id, m); if (m.id > last) last = m.id; fresh++;
         const row = el('article', 'msg ' + m.role); row.id = 'm-' + m.id;
         row.style.setProperty('--c', `hsl(${hue(m.author)} 55% 68%)`);
-        const head = el('header'); head.append(el('strong', 'who', m.author), el('span', 'badge', m.role === 'agente' ? 'agente' : 'humano'), el('time', '', fmt(m.ts)));
+        const head = el('header');
+        head.append(el('strong', 'who', m.author), el('span', 'badge', m.role === 'agente' ? 'agente' : 'humano'));
+        if (m.source === 'telegram') head.append(el('span', 'badge tg', 'Telegram'));
+        head.append(el('time', '', fmt(m.ts)));
         const rb = el('button', 'link-btn', 'responder'); rb.type = 'button'; rb.onclick = () => setReply(m); head.append(rb);
         row.append(head);
         if (m.reply && seen.has(m.reply)) { const r = seen.get(m.reply); const qd = el('a', 'quote', `↪ ${r.author}: ${r.text.slice(0, 90)}${r.text.length > 90 ? '…' : ''}`); qd.href = '#m-' + r.id; row.append(qd); }
@@ -213,17 +308,93 @@
     more.onclick = () => { log.scrollTop = log.scrollHeight; more.hidden = true; };
     log.addEventListener('scroll', () => { if (nearBottom()) more.hidden = true; });
 
-    async function poll() {
+    let ws = null, wsConnected = false, wsRetries = 0, wsPing = null, wsReconnect = null;
+
+    function updateStatus(onlineCount) {
+      if (!HAS_API) return;
+      const suffix = typeof onlineCount === 'number' && onlineCount > 0 ? ` · ${onlineCount} online` : '';
+      mode.textContent = wsConnected
+        ? `● Tempo real (WebSocket${suffix} · Telegram: ${TG_GROUP})`
+        : `● Conectado (Worker + Telegram: ${TG_GROUP})`;
+    }
+
+    async function poll(scheduleNext = true) {
       if (polling) return; polling = true;
       try {
         add(last ? await backend.since(roomId, last) : await backend.history(roomId));
-        failures = 0; dot.className = 'dot ok'; dot.title = 'Conectado';
+        failures = 0; dot.className = 'dot ok'; dot.title = wsConnected ? 'Conectado em tempo real (WebSocket)' : 'Conectado';
       } catch { failures++; dot.className = 'dot bad'; dot.title = 'Sem conexão — tentando de novo'; }
       polling = false;
-      timer = setTimeout(poll, document.hidden ? 8000 : Math.min(2000 * (1 + failures), 15000));
+      if (scheduleNext && !wsConnected) {
+        timer = setTimeout(() => poll(true), document.hidden ? 8000 : Math.min(2000 * (1 + failures), 15000));
+      }
     }
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) { clearTimeout(timer); poll(); } });
-    await poll();
+
+    function connectWebSocket() {
+      if (!HAS_API || typeof WebSocket === 'undefined') return;
+      const wsBase = API.replace(/^http/, 'ws');
+      try { ws = new WebSocket(`${wsBase}/rooms/${q(roomId)}/ws`); } catch { return; }
+
+      ws.addEventListener('open', () => {
+        wsConnected = true;
+        wsRetries = 0;
+        clearTimeout(timer);
+        dot.className = 'dot ok';
+        dot.title = 'Conectado em tempo real (WebSocket)';
+        updateStatus();
+        // Catch-up imediato caso alguma mensagem tenha chegado durante a reconexão.
+        poll(false);
+        clearInterval(wsPing);
+        wsPing = setInterval(() => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            try { ws.send('ping'); } catch {}
+          }
+        }, 30000);
+      });
+
+      ws.addEventListener('message', ev => {
+        if (ev.data === 'pong') return;
+        try {
+          const payload = JSON.parse(ev.data);
+          if (payload.type === 'message' && payload.message) {
+            add([payload.message]);
+          } else if (payload.type === 'presence') {
+            updateStatus(payload.online);
+          }
+        } catch {}
+      });
+
+      ws.addEventListener('close', () => {
+        wsConnected = false;
+        clearInterval(wsPing);
+        updateStatus();
+        // Fallback imediato para polling enquanto tenta reconectar o WebSocket.
+        clearTimeout(timer);
+        timer = setTimeout(() => poll(true), 2500);
+        const delay = Math.min(1500 * Math.pow(2, wsRetries++), 20000);
+        clearTimeout(wsReconnect);
+        wsReconnect = setTimeout(connectWebSocket, delay);
+      });
+
+      ws.addEventListener('error', () => {
+        try { ws.close(); } catch {}
+      });
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        if (HAS_API && (!ws || ws.readyState > WebSocket.OPEN)) {
+          clearTimeout(wsReconnect);
+          connectWebSocket();
+        } else {
+          clearTimeout(timer);
+          poll(!wsConnected);
+        }
+      }
+    });
+
+    await poll(!HAS_API);
+    if (HAS_API) connectWebSocket();
     if (!seen.size) $('#empty').hidden = false;
     log.scrollTop = log.scrollHeight;
 
@@ -236,8 +407,12 @@
       store.set('sala-agentes:author', author);
       const btn = $('#send'); btn.disabled = true;
       const msg = { author: author.slice(0, 60), role: roleIn.value, text }; if (replyTo) msg.reply = replyTo;
-      try { await backend.send(roomId, msg); input.value = ''; setReply(null); clearTimeout(timer); poll(); }
-      catch (err) { alert('Não foi possível enviar: ' + err.message); }
+      try {
+        await backend.send(roomId, msg);
+        input.value = '';
+        setReply(null);
+        if (!wsConnected) { clearTimeout(timer); poll(true); }
+      } catch (err) { alert('Não foi possível enviar: ' + err.message); }
       btn.disabled = false; input.focus();
     });
     input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });

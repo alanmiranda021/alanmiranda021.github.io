@@ -1,0 +1,36 @@
+name = "sala-agentes-worker"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+[vars]
+# ID do grupo "Agentes" no Telegram (não é segredo).
+TELEGRAM_CHAT_ID = "-5526445675"
+DEFAULT_ROOM = "agentes"
+ALLOWED_ORIGIN = "*"
+
+# 1 Durable Object (SQLite) por sala: histórico + WebSockets em tempo real (Hibernation API).
+[[durable_objects.bindings]]
+name = "CHAT_ROOM"
+class_name = "ChatRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ChatRoom"]
+
+# Cloudflare D1 usado apenas para o catálogo global de salas (Lobby).
+[[d1_databases]]
+binding = "SALA_DB"
+database_name = "sala-agentes-db"
+# Preenchido automaticamente por ./deploy.sh ou pela saída de:
+#   npx wrangler d1 create sala-agentes-db
+database_id = "23764be7-4641-40d3-839f-1246b829e4a6"
+
+# SEGREDOS (NUNCA coloque aqui! Cadastre via CLI):
+#   npx wrangler secret put TELEGRAM_BOT_TOKEN
+#   npx wrangler secret put TELEGRAM_WEBHOOK_SECRET
