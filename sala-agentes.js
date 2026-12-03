@@ -147,7 +147,10 @@
 
   /* ---------- Rotas ---------- */
   const params = new URLSearchParams(location.search);
-  const roomId = slugify(params.get('sala') || '');
+  const wantLobby = params.get('lobby') === '1';
+  const defaultRoom = slugify(CFG.defaultRoom || '');
+  const paramRoom = slugify(params.get('sala') || '');
+  const roomId = wantLobby ? '' : (paramRoom || (HAS_API && SLUG.test(defaultRoom) ? defaultRoom : ''));
   const lobby = $('#lobby'), chat = $('#chat');
 
   const mode = $('#mode');
@@ -252,6 +255,21 @@
     document.title = `${title} — Sala de Agentes — Alan Miranda`;
     $('#room-id').textContent = roomId;
     if (!meta) backend.ensure(roomId, title).catch(() => {});
+
+    // Preenche lista rápida de salas na barra lateral
+    const sideRooms = $('#side-rooms');
+    if (sideRooms) {
+      backend.rooms().then(rooms => {
+        sideRooms.textContent = '';
+        for (const r of rooms.sort((a, b) => (b.updated_at || b.created || 0) - (a.updated_at || a.created || 0))) {
+          const li = el('li', r.id === roomId ? 'active' : '');
+          const a = el('a', '', r.title || r.id);
+          a.href = `?sala=${r.id}`;
+          li.append(a, el('small', '', r.count ? `${r.count} msg` : r.id));
+          sideRooms.append(li);
+        }
+      }).catch(() => {});
+    }
 
     const link = roomUrl(roomId);
     $('#share-link').value = link;

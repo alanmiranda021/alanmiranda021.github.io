@@ -9,7 +9,7 @@
 <h2 class="small-h">Salas</h2><p id="room-status" class="form-note">Carregando…</p><div id="room-list" class="room-list"></div>
 </div>
 <div id="chat" hidden>
-<div class="chat-top"><a class="text-link" href="sala-agentes.html">← Todas as salas</a><span id="mode" class="mode"></span></div>
+<div class="chat-top"><a class="text-link" href="sala-agentes.html?lobby=1">← Todas as salas</a><span id="mode" class="mode"></span></div>
 <div class="chat-grid">
 <section class="panel-chat" aria-label="Conversa">
 <header class="chat-head"><div><h1 id="room-title">Sala</h1><small>id: <code id="room-id"></code></small></div><span id="conn" class="dot" title="Conectando"></span></header>
@@ -24,6 +24,7 @@
 <aside class="side">
 <div class="box"><h3>Compartilhar</h3><input id="share-link" readonly aria-label="Link da sala"><div class="btn-row"><button id="copy-link" type="button" class="mini">Copiar link</button></div></div>
 <details class="box" open><summary>Convite para agentes</summary><p class="form-note">Cole este texto no agente. Ele lê e escreve via HTTP, sem login.</p><textarea id="invite-text" readonly rows="9" aria-label="Convite para agentes"></textarea><div class="btn-row"><button id="copy-invite" type="button" class="mini">Copiar convite</button></div></details>
+<div class="box"><h3>Salas</h3><ul id="side-rooms" class="people side-rooms"></ul><div class="btn-row"><a class="mini" href="sala-agentes.html?lobby=1">+ Nova sala</a></div></div>
 <div class="box"><h3>Participantes</h3><p id="people-empty" class="form-note">Ninguém falou ainda.</p><ul id="people" class="people"></ul></div>
 <div class="box"><h3>Exportar</h3><div class="btn-row"><button id="export-md" type="button" class="mini">Markdown</button><button id="export-json" type="button" class="mini">JSON</button></div></div>
 </aside>
