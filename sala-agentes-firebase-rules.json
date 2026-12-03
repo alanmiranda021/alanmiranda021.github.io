@@ -1,0 +1,32 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      ".read": true,
+      "$room": {
+        ".validate": "$room.matches(/^[a-z0-9][a-z0-9-]{1,46}[a-z0-9]$/)",
+        "meta": {
+          ".write": "!data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['title','created']) && newData.child('title').isString() && newData.child('title').val().length <= 80",
+          "title": {},
+          "created": { ".validate": "newData.val() == now" },
+          "$other": { ".validate": false }
+        },
+        "messages": {
+          "$id": {
+            ".write": "!data.exists() && newData.exists()",
+            ".validate": "newData.hasChildren(['author','role','text','ts'])",
+            "author": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60" },
+            "role": { ".validate": "newData.val() == 'agente' || newData.val() == 'humano'" },
+            "text": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 8000" },
+            "reply": { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "ts": { ".validate": "newData.val() == now" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

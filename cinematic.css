@@ -1,0 +1,36 @@
+.home .panel{background-color:#04080e;--scene:none}
+.home .panel::after{background:linear-gradient(90deg,#03070ce8 0%,#03070c80 49%,transparent 78%),linear-gradient(0deg,#03070ce0,transparent 55%),var(--scene) center right/cover no-repeat;z-index:-2}
+.home .panel:has(> canvas)::after{z-index:-1}
+.home #manifesto{--scene:url(assets/cinematic/earth.webp);min-height:100svh}
+.home #navais{--scene:url(assets/cinematic/vessel.webp)}
+.home #ia{--scene:url(assets/cinematic/lab.webp)}
+.home #dados{--scene:url(assets/cinematic/orbits.webp)}
+.home #robotica .photo-bg{background:url(assets/cinematic/robot.webp) center right/cover no-repeat}
+.home #robotica .photo-bg::before,.home #robotica .photo-bg::after{display:none}
+.home #navais>canvas,.home #ia>canvas,.home #dados>canvas{opacity:.22;z-index:-1;mix-blend-mode:screen;pointer-events:none}
+.home .panel:not(#manifesto):not(.static){min-height:clamp(640px,88svh,1000px)}
+.home .panel.static{min-height:0}
+.home #manifesto .copy{padding-top:120px}
+.home .copy h1{max-width:16ch;font-size:clamp(37px,5.4vw,88px);font-weight:680;letter-spacing:-.052em;text-transform:none;text-wrap:balance}
+.home .copy h2{letter-spacing:-.045em;text-transform:none}
+.home .copy .eyebrow{color:#a9e4f9;font-size:clamp(10px,1.2vw,13px);letter-spacing:.12em}
+.home .copy .eyebrow::before{flex:0 0 24px;background:#87d7f4}
+.home .hero-manifesto{margin-top:28px;border-left:1px solid #87d7f4;padding-left:14px}
+.home .hero-manifesto p{font-size:14px;margin-bottom:6px}
+.home .hero-manifesto .button{min-width:0;padding:4px 0;border:0;background:none;color:#b0e9fc}
+.home .cta .button{min-width:0;min-height:44px}
+.hero-next{position:absolute;right:6vw;bottom:24px;width:44px;height:44px;display:grid;place-items:center;border:1px solid #98e5ff88;color:#fff;background:#071017b0}
+.home :is(a,button):focus-visible{outline:2px solid #98e5ff;outline-offset:4px}
+@media(max-width:760px){
+  .home .panel::after{background:linear-gradient(0deg,#03070c 5%,#03070cde 34%,#03070c48 77%),var(--scene) 72% center/cover no-repeat}
+  .home #manifesto .copy{padding-top:110px}
+  .home .panel:not(#manifesto):not(.static){min-height:clamp(540px,84svh,780px)}
+  .home .cta{gap:8px}
+  .home .cta .button{max-width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+  html:has(body.home){scroll-snap-type:none;scroll-behavior:auto}
+  .home *, .home *::before,.home *::after{animation:none!important;transition:none!important}
+  .js .home .copy>*{opacity:1;transform:none}
+  .home .panel>canvas{visibility:hidden}
+}

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AEON ESD Discover · Aframax SP286</title>
+<style>
+:root{color-scheme:dark}body{margin:0;background:#091923;color:#e3f0f2;font:17px/1.6 system-ui,sans-serif}main{max-width:900px;margin:auto;padding:clamp(20px,6vw,65px)}a{color:#6ae0c3}h1{font-size:clamp(2.4rem,8vw,5rem);line-height:1;letter-spacing:-.06em}button{font:inherit;padding:.45em 1em;border:1px solid #6ae0c3;border-radius:8px;background:#102632;color:inherit;margin-right:.5em}button:disabled{opacity:.5}#ranking{padding:1em 2em;background:#102632;border-radius:12px;overflow-wrap:anywhere}
+</style>
+<main>
+<a href="esd-infinite-discover.html">← Projeto Aframax SP286</a>
+<h1>AEON ESD Discover</h1>
+<p>Busca paramétrica de economizadores de energia com o gerador e o avaliador hidrodinâmico do LAB-LOCAL. A busca é iniciada ao abrir o painel e roda nesta aba, usando a calibração CFD incluída no pacote.</p>
+<p>O ranking mostra previsões da triagem. A auditoria de malha, o treinamento online e a validação OpenFOAM integram o fluxo de pesquisa do laboratório.</p>
+<button id="start" type="button">Iniciar nova busca</button><button id="stop" type="button">Parar</button>
+<p id="status" role="status"></p>
+<h2>Melhores candidatos por pontuação</h2>
+<ol id="ranking"></ol>
+<h2>Geometria do candidato</h2>
+<p id="mesh-status" role="status">Aguardando o primeiro candidato.</p>
+<canvas id="mesh" width="860" height="410" aria-label="Visualizador da geometria tridimensional do ESD" style="width:100%;height:auto;background:#102632;border-radius:12px;touch-action:none"></canvas>
+<button id="spin" type="button" aria-pressed="true">Rotação automática</button>
+<h2>Busca bibliográfica ao vivo</h2>
+<form id="papers"><label>Tema da pesquisa <input name="query" value="ship propeller pre-swirl duct" required></label> <button>Buscar artigos</button></form>
+<p id="papers-status" role="status"></p><ul id="paper-results"></ul>
+</main>
+<script src="aeon-esd/app.js" defer></script>
+<script src="aeon-esd/viewer.js" defer></script>
+</html>

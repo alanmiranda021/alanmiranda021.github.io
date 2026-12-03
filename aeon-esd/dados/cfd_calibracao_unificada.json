@@ -1,0 +1,38 @@
+{
+  "updated": "2026-11-26T12:55:06",
+  "metodo_oficial": "oficial_AMI",
+  "pesos_3d": {
+    "n_cfd_cases": 0,
+    "metodo_oficial": "oficial_AMI",
+    "status_escala": "Referencia oficial AMI (7,69 rps, 30,83 W) — aguardando 1o caso oficial AMI com ESD",
+    "w_suction_hull": 0.85,
+    "w_port_wake": 0.42,
+    "w_skeg_pen": 1.45,
+    "w_inner_conv": 0.14,
+    "ami_level_offset_pct": 0.0
+  },
+  "diagnostico_openfoam": {
+    "atualizado": "2026-11-26T12:55:06",
+    "logs_lidos": 0,
+    "max_non_orthogonality": 0.0,
+    "max_skewness": 0.0,
+    "alertas_detectados": 0,
+    "amostras": []
+  },
+  "cases": [
+    {
+      "case_id": "Baseline_AMI_R1b_SemESD",
+      "origem": "00_LEIA-ME.md / METODOLOGIA_COMPARACAO_ESD_v2.md (LEDAV/COPPE/UFRJ)",
+      "tipo": "referencia_ami_sem_esd",
+      "metodo": "oficial_AMI",
+      "valid_for_training": false,
+      "cfd_dPD_ami_pct": 0.0,
+      "cfd_PD_W": 30.83,
+      "cfd_n_SP_rps": 7.69,
+      "cfd_dRc_N": 0.0,
+      "cfd_Resd_N": 0.0,
+      "cfd_dT_N": 0.0,
+      "notas": "Referencia oficial unica do TCC (pacote alunos, 7,69 rps): malha deslizante AMI (pimpleFoam, R1b), T=23,10 N, R=39,13 N, Q=0,638 Nm, PD_ref=30,83 W, RT0=34,03 N, w_TM=0,380, t=0,221, eta_R=0,988, eta_0=0,528, eta_H=1,257, eta_D=0,656."
+    }
+  ]
+}

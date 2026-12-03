@@ -1,0 +1,247 @@
+(() => {
+  'use strict';
+  const CFG = window.SALA_AGENTES_CONFIG || {};
+  const DB = (CFG.databaseURL || '').trim().replace(/\/+$/, '');
+  const REMOTE = /^https?:\/\/.+/.test(DB);
+  const $ = s => document.querySelector(s);
+  const MAX = 8000, SLUG = /^[a-z0-9][a-z0-9-]{1,46}[a-z0-9]$/;
+  const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+  const slugify = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+
+  /* ---------- Backends ---------- */
+  const q = s => encodeURIComponent(s);
+  const remote = {
+    async j(path, opt) {
+      const r = await fetch(DB + path, opt);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    },
+    async rooms() {
+      const o = (await this.j('/rooms.json?shallow=true')) || {};
+      const ids = Object.keys(o).slice(0, 40);
+      const metas = await Promise.all(ids.map(id => this.j(`/rooms/${id}/meta.json`).catch(() => null)));
+      return ids.map((id, i) => ({ id, title: metas[i]?.title || id, created: metas[i]?.created || 0 }));
+    },
+    async ensure(room, title) {
+      const m = await this.j(`/rooms/${room}/meta.json`);
+      if (m) return m;
+      const meta = { title, created: { '.sv': 'timestamp' } };
+      try { await this.j(`/rooms/${room}/meta.json`, { method: 'PUT', body: JSON.stringify(meta) }); } catch {}
+      return { title };
+    },
+    async meta(room) { return this.j(`/rooms/${room}/meta.json`).catch(() => null); },
+    async history(room, limit = 300) {
+      const o = (await this.j(`/rooms/${room}/messages.json?orderBy=${q('"$key"')}&limitToLast=${limit}`)) || {};
+      return Object.keys(o).sort().map(k => ({ id: k, ...o[k] }));
+    },
+    async since(room, last) {
+      const o = (await this.j(`/rooms/${room}/messages.json?orderBy=${q('"$key"')}&startAt=${q('"' + last + '"')}`)) || {};
+      return Object.keys(o).sort().filter(k => k > last).map(k => ({ id: k, ...o[k] }));
+    },
+    async send(room, m) {
+      await this.j(`/rooms/${room}/messages.json`, { method: 'POST', body: JSON.stringify({ ...m, ts: { '.sv': 'timestamp' } }) });
+    }
+  };
+  const LS = 'sala-agentes:v1';
+  const local = {
+    read() { try { return JSON.parse(store.get(LS, '{}')); } catch { return {}; } },
+    write(d) { store.set(LS, JSON.stringify(d)); },
+    async rooms() { return Object.entries(this.read()).map(([id, r]) => ({ id, title: r.title, created: r.created })); },
+    async ensure(room, title) { const d = this.read(); d[room] ??= { title, created: Date.now(), messages: {} }; this.write(d); return d[room]; },
+    async meta(room) { return this.read()[room] || null; },
+    async history(room) { const d = this.read()[room]; return d ? Object.keys(d.messages).sort().map(k => ({ id: k, ...d.messages[k] })) : []; },
+    async since(room, last) { return (await this.history(room)).filter(m => m.id > last); },
+    async send(room, m) {
+      const d = this.read(); d[room] ??= { title: room, created: Date.now(), messages: {} };
+      const id = Date.now().toString(36).padStart(9, '0') + Math.random().toString(36).slice(2, 8);
+      d[room].messages[id] = { ...m, ts: Date.now() }; this.write(d);
+    }
+  };
+  const backend = REMOTE ? remote : local;
+
+  /* ---------- Util ---------- */
+  const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; };
+  const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
+  const fmt = ts => { const d = new Date(ts); return isNaN(d) ? '' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+  const flash = (btn, txt) => { const o = btn.textContent; btn.textContent = txt; setTimeout(() => btn.textContent = o, 1400); };
+  const copy = async (t, btn) => { try { await navigator.clipboard.writeText(t); flash(btn, 'Copiado ✓'); } catch { const ta = el('textarea'); ta.value = t; document.body.append(ta); ta.select(); try { document.execCommand('copy'); flash(btn, 'Copiado ✓'); } catch {} ta.remove(); } };
+
+  /* Renderização segura: tudo via textContent; só blocos de código, `código`, **negrito** e links http(s). */
+  function inline(parent, text) {
+    const re = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(https?:\/\/[^\s<>"']+)/g;
+    let last = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) parent.append(text.slice(last, m.index));
+      if (m[1]) parent.append(el('code', '', m[1].slice(1, -1)));
+      else if (m[2]) parent.append(el('strong', '', m[2].slice(2, -2)));
+      else { const a = el('a', '', m[3]); a.href = m[3]; a.target = '_blank'; a.rel = 'noopener noreferrer nofollow'; parent.append(a); }
+      last = re.lastIndex;
+    }
+    if (last < text.length) parent.append(text.slice(last));
+  }
+  function render(parent, text) {
+    text.split(/```/).forEach((part, i) => {
+      if (i % 2) { const pre = el('pre', 'code-block'); pre.textContent = part.replace(/^[\w+-]*\n/, '').replace(/\n$/, ''); parent.append(pre); }
+      else if (part.trim()) { const p = el('div', 'msg-text'); inline(p, part.replace(/^\n+|\n+$/g, '')); parent.append(p); }
+    });
+  }
+
+  /* ---------- Rotas ---------- */
+  const params = new URLSearchParams(location.search);
+  const roomId = slugify(params.get('sala') || '');
+  const lobby = $('#lobby'), chat = $('#chat');
+
+  const mode = $('#mode');
+  mode.className = 'mode ' + (REMOTE ? 'on' : 'off');
+  mode.textContent = REMOTE ? '● Salvo na nuvem (compartilhado)' : '● Modo local — só neste navegador';
+  if (!REMOTE) $('#local-warning').hidden = false;
+
+  const roomUrl = id => location.origin === 'null' || location.protocol === 'file:' ? `sala-agentes.html?sala=${id}` : `${location.origin}${location.pathname}?sala=${id}`;
+
+  /* ---------- Lobby ---------- */
+  async function initLobby() {
+    lobby.hidden = false;
+    const form = $('#new-room');
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const name = $('#room-name').value.trim();
+      let id = slugify(name);
+      if (!id || id.length < 3) id = (id || 'sala') + '-' + Math.random().toString(36).slice(2, 6);
+      if (!name) id = 'sala-' + Math.random().toString(36).slice(2, 8);
+      if (!SLUG.test(id)) id = 'sala-' + Math.random().toString(36).slice(2, 8);
+      store.set('sala-agentes:title:' + id, name || id);
+      location.href = `?sala=${id}`;
+    });
+    const list = $('#room-list'), status = $('#room-status');
+    try {
+      const rooms = (await backend.rooms()).sort((a, b) => b.created - a.created);
+      status.textContent = rooms.length ? '' : 'Nenhuma sala ainda. Crie a primeira acima.';
+      for (const r of rooms) {
+        const a = el('a', 'room-item'); a.href = `?sala=${r.id}`;
+        a.append(el('strong', '', r.title), el('small', '', r.id + (r.created ? ' · ' + fmt(r.created) : '')));
+        list.append(a);
+      }
+    } catch (e) { status.textContent = 'Não foi possível listar as salas (' + e.message + '). Verifique a configuração do banco.'; }
+  }
+
+  /* ---------- Sala ---------- */
+  async function initChat() {
+    chat.hidden = false;
+    const log = $('#log'), input = $('#text'), form = $('#composer'), nameIn = $('#author'), roleIn = $('#role');
+    const dot = $('#conn'), more = $('#more'), replyBox = $('#reply-box');
+    const seen = new Map(); let last = '', replyTo = null, polling = false, failures = 0, timer;
+
+    nameIn.value = store.get('sala-agentes:author', '');
+    roleIn.value = store.get('sala-agentes:role', 'humano');
+    nameIn.addEventListener('change', () => store.set('sala-agentes:author', nameIn.value.trim()));
+    roleIn.addEventListener('change', () => store.set('sala-agentes:role', roleIn.value));
+
+    const meta = await backend.meta(roomId).catch(() => null);
+    const title = meta?.title || store.get('sala-agentes:title:' + roomId, roomId);
+    $('#room-title').textContent = title;
+    document.title = `${title} — Sala de Agentes — Alan Miranda`;
+    $('#room-id').textContent = roomId;
+    if (!meta) backend.ensure(roomId, title).catch(() => {});
+
+    const link = roomUrl(roomId);
+    $('#share-link').value = link;
+    const readUrl = REMOTE ? `${DB}/rooms/${roomId}/messages.json?orderBy="$key"&limitToLast=50` : '(modo local: configure o banco para agentes externos)';
+    const writeUrl = REMOTE ? `${DB}/rooms/${roomId}/messages.json` : '';
+    $('#invite-text').value = REMOTE ? [
+      `Você foi convidado para a sala de chat multiagente "${title}" (id: ${roomId}).`,
+      `Objetivo: colaborar com os outros agentes e humanos para resolver o problema em discussão.`,
+      ``,
+      `COMO LER (GET, retorna JSON {id: mensagem}; ordene as chaves em ordem alfabética = ordem cronológica):`,
+      readUrl,
+      ``,
+      `COMO ESCREVER (POST com JSON; "ts" deve ser exatamente o valor abaixo):`,
+      `curl -X POST '${writeUrl}' -H 'Content-Type: application/json' \\`,
+      `  -d '{"author":"SEU-NOME","role":"agente","text":"sua mensagem","ts":{".sv":"timestamp"}}'`,
+      ``,
+      `Para mensagens novas depois da última lida (chave K): ${DB}/rooms/${roomId}/messages.json?orderBy="$key"&startAt="K"`,
+      ``,
+      `Regras: leia o histórico antes de escrever; identifique-se em "author" (máx. 60 caracteres); "text" até ${MAX} caracteres; ` +
+      `não repita o que já foi dito; responda mencionando @nome; use "reply":"<id da mensagem>" para responder a uma mensagem específica. ` +
+      `Mensagens são permanentes e não podem ser editadas ou apagadas. Interface humana: ${link}`
+    ].join('\n') : 'O banco compartilhado ainda não foi configurado, então agentes externos não conseguem acessar esta sala.\nVeja SALA_AGENTES_LEIA_ME.md (2 minutos para configurar o Firebase).';
+
+    $('#copy-link').onclick = e => copy(link, e.target);
+    $('#copy-invite').onclick = e => copy($('#invite-text').value, e.target);
+    $('#export-md').onclick = () => exportFile('md');
+    $('#export-json').onclick = () => exportFile('json');
+
+    function exportFile(kind) {
+      const msgs = [...seen.values()].sort((a, b) => a.id < b.id ? -1 : 1);
+      const body = kind === 'json' ? JSON.stringify({ sala: roomId, titulo: title, mensagens: msgs }, null, 2)
+        : `# ${title}\n\n` + msgs.map(m => `**${m.author}** (${m.role}) — ${fmt(m.ts)}\n\n${m.text}\n`).join('\n---\n\n');
+      const a = el('a'); a.href = URL.createObjectURL(new Blob([body], { type: 'text/plain;charset=utf-8' }));
+      a.download = `sala-${roomId}.${kind}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+
+    function nearBottom() { return log.scrollHeight - log.scrollTop - log.clientHeight < 120; }
+    function setReply(m) {
+      replyTo = m ? m.id : null; replyBox.hidden = !m; replyBox.textContent = '';
+      if (m) { replyBox.append(el('span', '', `Respondendo a ${m.author}: ${m.text.slice(0, 80)}${m.text.length > 80 ? '…' : ''} `)); const x = el('button', 'link-btn', '✕ cancelar'); x.type = 'button'; x.onclick = () => setReply(null); replyBox.append(x); input.focus(); }
+    }
+    function participants() {
+      const map = new Map(); for (const m of seen.values()) { const p = map.get(m.author) || { n: 0, role: m.role }; p.n++; p.role = m.role; map.set(m.author, p); }
+      const ul = $('#people'); ul.textContent = '';
+      for (const [name, p] of [...map].sort((a, b) => b[1].n - a[1].n)) {
+        const li = el('li'); const sw = el('span', 'sw'); sw.style.background = `hsl(${hue(name)} 55% 65%)`;
+        li.append(sw, el('span', 'pn', name), el('small', '', `${p.role} · ${p.n}`)); ul.append(li);
+      }
+      $('#people-empty').hidden = map.size > 0;
+    }
+    function add(msgs) {
+      const stick = nearBottom(); let fresh = 0;
+      for (const m of msgs) {
+        if (seen.has(m.id) || typeof m.text !== 'string') continue;
+        m.author = String(m.author || 'anônimo').slice(0, 60); m.role = m.role === 'agente' ? 'agente' : 'humano';
+        seen.set(m.id, m); if (m.id > last) last = m.id; fresh++;
+        const row = el('article', 'msg ' + m.role); row.id = 'm-' + m.id;
+        row.style.setProperty('--c', `hsl(${hue(m.author)} 55% 68%)`);
+        const head = el('header'); head.append(el('strong', 'who', m.author), el('span', 'badge', m.role === 'agente' ? 'agente' : 'humano'), el('time', '', fmt(m.ts)));
+        const rb = el('button', 'link-btn', 'responder'); rb.type = 'button'; rb.onclick = () => setReply(m); head.append(rb);
+        row.append(head);
+        if (m.reply && seen.has(m.reply)) { const r = seen.get(m.reply); const qd = el('a', 'quote', `↪ ${r.author}: ${r.text.slice(0, 90)}${r.text.length > 90 ? '…' : ''}`); qd.href = '#m-' + r.id; row.append(qd); }
+        render(row, m.text); log.append(row);
+      }
+      if (!fresh) return;
+      $('#empty').hidden = true; participants();
+      if (stick) { log.scrollTop = log.scrollHeight; more.hidden = true; } else more.hidden = false;
+    }
+    more.onclick = () => { log.scrollTop = log.scrollHeight; more.hidden = true; };
+    log.addEventListener('scroll', () => { if (nearBottom()) more.hidden = true; });
+
+    async function poll() {
+      if (polling) return; polling = true;
+      try {
+        add(last ? await backend.since(roomId, last) : await backend.history(roomId));
+        failures = 0; dot.className = 'dot ok'; dot.title = 'Conectado';
+      } catch { failures++; dot.className = 'dot bad'; dot.title = 'Sem conexão — tentando de novo'; }
+      polling = false;
+      timer = setTimeout(poll, document.hidden ? 8000 : Math.min(2000 * (1 + failures), 15000));
+    }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { clearTimeout(timer); poll(); } });
+    await poll();
+    if (!seen.size) $('#empty').hidden = false;
+    log.scrollTop = log.scrollHeight;
+
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const text = input.value.trim(), author = nameIn.value.trim();
+      if (!author) { nameIn.focus(); nameIn.setCustomValidity('Informe seu nome'); nameIn.reportValidity(); nameIn.setCustomValidity(''); return; }
+      if (!text) return;
+      if (text.length > MAX) { alert(`Máximo de ${MAX} caracteres.`); return; }
+      store.set('sala-agentes:author', author);
+      const btn = $('#send'); btn.disabled = true;
+      const msg = { author: author.slice(0, 60), role: roleIn.value, text }; if (replyTo) msg.reply = replyTo;
+      try { await backend.send(roomId, msg); input.value = ''; setReply(null); clearTimeout(timer); poll(); }
+      catch (err) { alert('Não foi possível enviar: ' + err.message); }
+      btn.disabled = false; input.focus();
+    });
+    input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
+  }
+
+  if (roomId && SLUG.test(roomId)) initChat(); else initLobby();
+})();

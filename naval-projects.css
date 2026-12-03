@@ -1,0 +1,14 @@
+.naval-heading{padding-top:104px;padding-bottom:20px}
+.naval-heading>.text-link{margin-bottom:16px}
+.naval-heading h1{font-size:clamp(25px,3vw,42px);letter-spacing:-.035em}
+.aeon-ship-map .point-rov{left:22%;top:61%}
+.aeon-ship-map .point-rov span{left:50%;top:26px;transform:translateX(-50%)}
+.aeon-ship-map .point-esd{left:35%;top:55%;border-color:#6ae0c3}
+.aeon-ship-map .point-esd span{left:28px;top:-8px;color:#aaf7e6}
+.aeon-ship-map .ship-point:focus-visible{outline:2px solid white;outline-offset:4px}
+@media(max-width:760px){
+  .naval-heading{padding-top:92px}
+  .aeon-ship-map .point-esd span,.aeon-ship-map .point-rov span{display:block;font-size:10px;padding:3px 6px}
+  .aeon-ship-map .point-esd span{left:15px;top:-4px}
+  .aeon-ship-map .point-rov span{top:14px}
+}

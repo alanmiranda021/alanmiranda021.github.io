@@ -1,0 +1,3 @@
+.hero{background:linear-gradient(90deg,#091923 2%,#091923a8 55%,transparent),linear-gradient(0deg,#091923 1%,transparent 35%),url(assets/cinematic/propeller.webp) center right/cover no-repeat}
+.hero h1{max-width:8ch}
+@media(max-width:680px){.hero{background-position:64% center}}
