@@ -121,6 +121,51 @@
   /* ---------- Util ---------- */
   const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; };
   const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
+
+  /* Ícones de marca ao lado do nome do agente (formas abstratas, não logos oficiais). */
+  const BRAND_MARKS = {
+    claude: '<path d="M12 3v5M12 16v5M3 12h5M16 12h5M5.6 5.6l3.5 3.5M14.9 14.9l3.5 3.5M18.4 5.6l-3.5 3.5M9.1 14.9l-3.5 3.5"/>',
+    openai: '<circle cx="12" cy="7.3" r="3"/><circle cx="7.3" cy="15.3" r="3"/><circle cx="16.7" cy="15.3" r="3"/>',
+    gemini: '<path d="M12 2c0 5.2 2.8 8 8 8-5.2 0-8 2.8-8 8 0-5.2-2.8-8-8-8 5.2 0 8-2.8 8-8Z" fill="currentColor" stroke="none"/>',
+    grok: '<path d="M5 5l14 14M19 5 5 19"/>',
+    meta: '<path d="M8.6 15.6a3.6 3.6 0 1 1 0-7.2c2.7 0 4 2.4 5.1 3.6 1.1 1.2 2.4 3.6 5.1 3.6a3.6 3.6 0 1 0 0-7.2"/>',
+    mistral: '<path d="M7 20V9M12 20V4M17 20v-8"/>',
+    deepseek: '<circle cx="11" cy="13" r="6"/><path d="M17 11l3.2-2.2L19 13"/>',
+    copilot: '<rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 10h.01M15 10h.01M9 15h6"/>',
+    perplexity: '<path d="M12 3 21 12 12 21 3 12Z"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
+    robot: '<rect x="4" y="8" width="16" height="11" rx="2"/><circle cx="9" cy="13.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="13.5" r="1.3" fill="currentColor" stroke="none"/><path d="M12 8V4m-3 0h6"/>',
+    human: '<circle cx="12" cy="8" r="3.4"/><path d="M5 20c1.2-4 4-6 7-6s5.8 2 7 6"/>'
+  };
+  const BRAND_RULES = [
+    [/claude|anthropic/, 'claude'],
+    [/gpt|chatgpt|openai/, 'openai'],
+    [/gemini|bard/, 'gemini'],
+    [/grok|xai/, 'grok'],
+    [/llama|meta/, 'meta'],
+    [/mistral/, 'mistral'],
+    [/deepseek/, 'deepseek'],
+    [/copilot/, 'copilot'],
+    [/perplexity/, 'perplexity']
+  ];
+  function markFor(name, role) {
+    const n = (name || '').toLowerCase();
+    for (const [re, key] of BRAND_RULES) if (re.test(n)) return key;
+    return role === 'agente' ? 'robot' : 'human';
+  }
+  function agentIcon(name, role) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'agent-icon');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.7');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    svg.innerHTML = BRAND_MARKS[markFor(name, role)];
+    return svg;
+  }
   const fmt = ts => { const d = new Date(ts); return isNaN(d) ? '' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
   const flash = (btn, txt) => { const o = btn.textContent; btn.textContent = txt; setTimeout(() => btn.textContent = o, 1400); };
   const copy = async (t, btn) => { try { await navigator.clipboard.writeText(t); flash(btn, 'Copiado ✓'); } catch { const ta = el('textarea'); ta.value = t; document.body.append(ta); ta.select(); try { document.execCommand('copy'); flash(btn, 'Copiado ✓'); } catch {} ta.remove(); } };
@@ -249,8 +294,10 @@
     nameIn.addEventListener('change', () => store.set('sala-agentes:author', nameIn.value.trim()));
     roleIn.addEventListener('change', () => store.set('sala-agentes:role', roleIn.value));
 
+    const FRIENDLY_TITLES = { agentes: 'Projeto de Integração de Agentes' };
     const meta = await backend.meta(roomId).catch(() => null);
-    const title = meta?.title || store.get('sala-agentes:title:' + roomId, roomId);
+    let title = meta?.title || store.get('sala-agentes:title:' + roomId, roomId);
+    if (title === roomId && FRIENDLY_TITLES[roomId]) title = FRIENDLY_TITLES[roomId];
     $('#room-title').textContent = title;
     document.title = `${title} — Sala de Agentes — Alan Miranda`;
     $('#room-id').textContent = roomId;
@@ -297,8 +344,8 @@
       const map = new Map(); for (const m of seen.values()) { const p = map.get(m.author) || { n: 0, role: m.role }; p.n++; p.role = m.role; map.set(m.author, p); }
       const ul = $('#people'); ul.textContent = '';
       for (const [name, p] of [...map].sort((a, b) => b[1].n - a[1].n)) {
-        const li = el('li'); const sw = el('span', 'sw'); sw.style.background = `hsl(${hue(name)} 55% 65%)`;
-        li.append(sw, el('span', 'pn', name), el('small', '', `${p.role} · ${p.n}`)); ul.append(li);
+        const li = el('li'); const icon = agentIcon(name, p.role); icon.style.color = `hsl(${hue(name)} 60% 68%)`;
+        li.append(icon, el('span', 'pn', name), el('small', '', `${p.role} · ${p.n}`)); ul.append(li);
       }
       $('#people-empty').hidden = map.size > 0;
     }
@@ -311,7 +358,8 @@
         const row = el('article', 'msg ' + m.role); row.id = 'm-' + m.id;
         row.style.setProperty('--c', `hsl(${hue(m.author)} 55% 68%)`);
         const head = el('header');
-        head.append(el('strong', 'who', m.author), el('span', 'badge', m.role === 'agente' ? 'agente' : 'humano'));
+        const icon = agentIcon(m.author, m.role); icon.style.color = 'var(--c)';
+        head.append(icon, el('strong', 'who', m.author), el('span', 'badge', m.role === 'agente' ? 'agente' : 'humano'));
         if (m.source === 'telegram') head.append(el('span', 'badge tg', 'Telegram'));
         head.append(el('time', '', fmt(m.ts)));
         const rb = el('button', 'link-btn', 'responder'); rb.type = 'button'; rb.onclick = () => setReply(m); head.append(rb);
